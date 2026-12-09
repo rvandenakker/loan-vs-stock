@@ -35,7 +35,7 @@ def plot_startyear_returns(df: pd.DataFrame, years_depositing, years_holding, du
     0, 1.5, summary,
     transform=ax_line.transAxes,   
     va="top", ha="left",           
-    bbox=dict(boxstyle="round", facecolor="white", alpha=0.8))
+    bbox={"boxstyle": "round", "facecolor": "white", "alpha": 0.8})
 
     fig.tight_layout()
     return fig
