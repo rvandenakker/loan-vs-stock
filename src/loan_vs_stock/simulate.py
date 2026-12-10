@@ -1,10 +1,16 @@
+import numpy as np
 import pandas as pd
 
 
-def grow_one_month(balance: float, deposit: float, annual_rate: float) -> float:
+def grow_one_month(
+    balance: float | np.ndarray,
+    deposit: float,
+    annual_rate: float | np.ndarray,
+) -> float | np.ndarray:
     """Add the deposit at the start of the month, then grow for one month.
 
     annual_rate is a fraction: 0.027 means 2.7% per year.
+    Also works with numpy arrays (one balance/rate per path), see montecarlo.py.
     """
     monthly_growth = (1 + annual_rate) ** (1 / 12)
     return (balance + deposit) * monthly_growth
@@ -66,40 +72,3 @@ def simulate_portfolio(
             values.append(value)
 
     return value, pd.Series(values)
-
-
-def simulate_many_years(
-    start_debt,
-    start_value: float,
-    monthly_deposit: float,
-    years_depositing: int,
-    returns: pd.DataFrame,
-    annual_rate: float,
-    years_holding: int,
-) -> pd.DataFrame:
-    year_max = returns.index.max() - years_holding - years_depositing + 1
-    year_min = returns.index.min()
-    rows = []
-
-    duo_debt, _ = simulate_loan(start_debt, monthly_deposit, years_depositing, annual_rate,years_holding)
-    for year in range(year_min, year_max+1):
-        gross_result, _ = simulate_portfolio(start_value,
-            monthly_deposit,
-            years_depositing,
-            returns,
-            year,
-            years_holding)
-        rows.append({'Year': year, 'gross_result': gross_result, 'net_result': gross_result - duo_debt})
-    return pd.DataFrame(rows).set_index('Year')
-
-def summarize_positive_years(df):
-    positive = df['net_result']  >= 0
-   
-    return {
-        "n_positive": positive.sum(),
-        "n_negative": len(positive) - positive.sum(),
-        "best_year": df["net_result"].idxmax(),
-        "worst_year": df["net_result"].idxmin(),
-        "median_net": df["net_result"].median(),
-    }
-
