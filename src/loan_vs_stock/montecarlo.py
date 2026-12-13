@@ -17,6 +17,10 @@ def make_random_returns(
     rng = np.random.default_rng(seed)  # fixed seed -> same numbers every run
     return rng.normal(loc=mean, scale=std, size=(n_paths, n_years))
 
+def make_bootstrap_returns(returns, n_paths,n_years, seed: int = 42):
+    rng = np.random.default_rng(seed)
+    return rng.choice(returns.to_numpy(), size=(n_paths, n_years), replace=True)
+
 
 def simulate_paths(
     returns: np.ndarray,
@@ -51,43 +55,40 @@ def summarize_paths(netto: np.ndarray) -> dict:
     }
 
 
-"""
-this function assumes that the interest stays locked
-for however long you hold. So the interest rate of year 6 will be 
-"""
 def make_rate_paths(start_rate, std, n_paths, years_studying, years_after, lock_years=5, seed=7):
+    """DUO rate per path per year.
 
+    The market rate moves every year as a random walk. While studying you pay
+    the rate of that year. After studying the rate gets locked for lock_years,
+    then reset to the market rate of that moment, and so on.
+    Shape is (n_paths, years_studying + years_after).
+    """
+    n_years = years_studying + years_after
+    n_shocks = n_years - 1  # the start rate is already known, so one shock less
 
-    #we automatically lock each 5 years, to keep it 'simple'
-    # one shock per year change: years_studying shocks gives years_studying + 1 rates
-
-    n_shocks = years_studying + years_after - 1 #since we need to subtract 1 for the start rate of 2.7 that we already have
     shocks = make_random_returns(0, std, n_paths, n_shocks, seed=seed)
 
     # each rate builds on the one before it
     rates = start_rate + np.cumsum(shocks, axis=1)
-    start_column = np.full((n_paths, 1), start_rate) #here I made the start_rate into a columns of n paths, so we can combine them with the random walk columns from rates
+
+    # put the start rate in front, so we get one rate per year
+    start_column = np.full((n_paths, 1), start_rate)
     rates = np.hstack([start_column, rates])
 
-    rates = np.maximum(rates, 0)  # DUO rate is never below 0% it takes the maximum between (interest rate and 0)
+    rates = np.maximum(rates, 0)  # DUO rate is never below 0%
 
-    years = np.arange(n_shocks)
-    years_since_studying = years - years_studying # you get [0-years_studying, ... , -1, 0 , 1, ..., years-years_studying]
-    lock_start = years_studying + ((years_since_studying // lock_years) * lock_years) 
-    """
-    The algorithm: you are trying  for each year to get the interest rate from the year that you locked, and in year one to 5 you want the rate of the year itself. 
-    Let the study period be 5, the lock last for  5 years and we are exposed for a total of 10 years.
-    You start with [0, 1, ..., 9]. We want [0,1,2,3,4,5,5,5,5,5]
-    So subtract the numver of study years (5), that gives [-5,-4,...,0,..,4]
-    Then do intiger division round down: \\5 (the lock period). You get: [-1,-1,-1,-1,-1,0,0,0,0,0,]
-    Then you multiply by 5 (the lock period): You get: [-5,-5,-5,-5,-5,0,0,0,0,0]
-    Then you add the years that you are studying: [0, 0, 0, 0, 0, 5, 5, 5, 5, 5]
-    Then np.where creates an array where the index from years get entered if its smaller than the amound of years you are studying, and else it adds the index from lock_start.
-    Voila.
-    So its about the indices, not the years themselves.
-    """
-
-
+    # For each year: which year's rate do you pay? It's about indices, not the years themselves.
+    # Example: 5 years studying, 5 after, lock 5 years.
+    #   years                   [ 0  1  2  3  4  5  6  7  8  9]
+    #   - years_studying        [-5 -4 -3 -2 -1  0  1  2  3  4]
+    #   // lock_years           [-1 -1 -1 -1 -1  0  0  0  0  0]
+    #   * lock_years            [-5 -5 -5 -5 -5  0  0  0  0  0]
+    #   + years_studying        [ 0  0  0  0  0  5  5  5  5  5]  <- lock_start
+    #   np.where: while studying use the year itself, after that use lock_start
+    #   rate_year               [ 0  1  2  3  4  5  5  5  5  5]
+    years = np.arange(n_years)
+    years_since_studying = years - years_studying
+    lock_start = years_studying + (years_since_studying // lock_years) * lock_years
     rate_year = np.where(years < years_studying, years, lock_start)
 
     return rates[:, rate_year]
