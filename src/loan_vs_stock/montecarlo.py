@@ -17,7 +17,8 @@ def make_random_returns(
     rng = np.random.default_rng(seed)  # fixed seed -> same numbers every run
     return rng.normal(loc=mean, scale=std, size=(n_paths, n_years))
 
-def make_bootstrap_returns(returns, n_paths,n_years, seed: int = 42):
+
+def make_bootstrap_returns(returns, n_paths, n_years, seed: int = 42):
     rng = np.random.default_rng(seed)
     return rng.choice(returns.to_numpy(), size=(n_paths, n_years), replace=True)
 
@@ -55,7 +56,9 @@ def summarize_paths(netto: np.ndarray) -> dict:
     }
 
 
-def make_rate_paths(start_rate, std, n_paths, years_studying, years_after, lock_years=5, seed=7):
+def make_rate_paths(
+    start_rate, std, n_paths, years_studying, years_after, lock_years=5, seed=7
+):
     """DUO rate per path per year.
 
     The market rate moves every year as a random walk. While studying you pay

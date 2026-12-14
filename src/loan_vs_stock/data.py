@@ -19,7 +19,9 @@ def load_returns(path: Path = RETURNS_FILE) -> pd.DataFrame:
         usecols=[0, 1],
         names=["Year", "SP500"],
     )
-    returns["Year"] = pd.to_numeric(returns["Year"], errors="coerce")  # text rows -> NaN
-    returns = returns.dropna(subset=["Year"])                          # drop the summary rows
-    returns["Year"] = returns["Year"].astype(int)                      # 1928.0 -> 1928
-    return returns.set_index("Year")                                   # look up by year
+    returns["Year"] = pd.to_numeric(
+        returns["Year"], errors="coerce"
+    )  # text rows -> NaN
+    returns = returns.dropna(subset=["Year"])  # drop the summary rows
+    returns["Year"] = returns["Year"].astype(int)  # 1928.0 -> 1928
+    return returns.set_index("Year")  # look up by year
